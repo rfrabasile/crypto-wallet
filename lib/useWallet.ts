@@ -49,7 +49,22 @@ export function useWallet(): UseWalletResult {
   const [isMetaMaskInstalled, setIsMetaMaskInstalled] = useState(false);
 
   useEffect(() => {
-    setIsMetaMaskInstalled(typeof window !== "undefined" && !!window.ethereum);
+    if (window.ethereum) {
+      setIsMetaMaskInstalled(true);
+      return;
+    }
+
+    // MetaMask injects window.ethereum asynchronously, so a single check on
+    // mount can run before it's ready. Re-check once it announces itself,
+    // with a timeout fallback in case no wallet is installed at all.
+    const handleInitialized = () => setIsMetaMaskInstalled(!!window.ethereum);
+    window.addEventListener("ethereum#initialized", handleInitialized, { once: true });
+    const timer = setTimeout(handleInitialized, 3000);
+
+    return () => {
+      window.removeEventListener("ethereum#initialized", handleInitialized);
+      clearTimeout(timer);
+    };
   }, []);
 
   const refreshBalance = useCallback(async (address: string) => {
